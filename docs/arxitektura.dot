@@ -1,0 +1,22 @@
+digraph ExpenseBot {
+    graph [rankdir=LR, bgcolor="#F7FAF9", pad=0.35, nodesep=0.5, ranksep=0.56,
+           fontname="DejaVu Sans", label="Xərc izləyicisinin arxitekturası",
+           labelloc=t, fontsize=23, fontcolor="#173531", dpi=144];
+    node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#7B9C94",
+          fontname="DejaVu Sans", fontcolor="#173531", fontsize=12, margin="0.19,0.13"];
+    edge [fontname="DejaVu Sans", fontsize=10, color="#47786D", fontcolor="#264E45", arrowsize=0.8];
+    user [label="İstifadəçi\nTelegram şəxsi söhbəti"];
+    api [label="Telegram Bot API"];
+    subgraph cluster_vm {
+        label="Ubuntu VM";
+        style="rounded,filled"; color="#AFC7C0"; fillcolor="#EBF4F0"; penwidth=1.4;
+        docker [label="Docker Engine\nrestart: unless-stopped"];
+        bot [label="Python bot konteyneri\nTelegram ID yoxlaması\nAylıq yoxlama · Bakı 09:00", fillcolor="#D7F0E6", penwidth=1.6];
+        db [label="SQLite xərcləri\nexpenses_data volume"];
+        {rank=same; docker; bot;}
+        docker -> bot [label="işə salır"];
+        bot -> db [dir=both, label="yazır / oxuyur"];
+    }
+    user -> api [dir=both, label="xərc / hesabat"];
+    api -> bot [dir=both, label="HTTPS long polling\ngetUpdates / sendMessage"];
+}
