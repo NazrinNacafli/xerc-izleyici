@@ -2,8 +2,8 @@
 
 Gün ərzində xərci Telegram-da yazıram. Bot xərcləri kateqoriyalar üzrə toplayır və növbəti ayın ilk günü saat 09:00-dan etibarən (Bakı vaxtı) şəxsi söhbətimə hesabat göndərir. Ay tamamlanmadan da cari cəmi istəmək olur. Avtomatik hesabat ən azı bir aktiv xərci olan aylar üçün göndərilir.
 
-**Fərdi iş**  
-**Tələbə** — Aysel Eyvazova, Nəzrin Nəcəfli  
+**Fərdi fəaliyyət**  
+**Tələbələr** — Aysel Eyvazova, Nəzrin Nəcəfli  
 **Bot** — @MenimXercBot
 **Repo** — https://github.com/NazrinNacafli/xerc-izleyici
 
