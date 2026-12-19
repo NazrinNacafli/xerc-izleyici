@@ -40,7 +40,11 @@ class BotTests(unittest.TestCase):
             handle_message(message, self.owner, self.db, self.telegram)
         self.telegram.send.assert_not_called()
         handle_message(self.message("/start"), self.owner, self.db, self.telegram)
-        self.assertIn("keyboard", self.telegram.send.call_args.kwargs["reply_markup"])
+        keyboard = self.telegram.send.call_args.kwargs["reply_markup"]["keyboard"]
+        buttons = [button for row in keyboard for button in row]
+        self.assertIn("🧾 Son xərclər", buttons)
+        self.assertIn("💰 Büdcə", buttons)
+        self.assertNotIn("📆 Bu həftə", buttons)
 
     def test_message_replay_does_not_duplicate_or_restore_expense(self):
         message = self.message("/xerc 12,50 market süd")
@@ -66,6 +70,37 @@ class BotTests(unittest.TestCase):
         self.assertIn("Market — 13,50 ₼ (2 qeyd)", report)
         self.assertIn("Nəqliyyat — 2,80 ₼ (1 qeyd)", report)
         self.assertIn("Cəmi: 16,30 ₼", report)
+
+    def test_recent_button_shows_ten_kept_expenses_in_order(self):
+        for number in range(1, 13):
+            self.db.add(self.owner, number, 100, "market", f"qeyd {number}",
+                        f"2026-12-{number:02d}")
+        self.db.delete(self.owner, 11)
+        self.db.add(99, 1, 9999, "market", "başqa hesab", "2026-12-31")
+        handle_message(self.message("🧾 Son xərclər"), self.owner, self.db, self.telegram)
+        report = self.telegram.send.call_args.args[1].splitlines()
+        self.assertEqual(len(report), 11)
+        self.assertIn("2026-12-12 · #12", report[1])
+        self.assertIn("2026-12-02 · #2", report[-1])
+        self.assertNotIn("başqa hesab", "\n".join(report))
+
+    @patch("bot.datetime", wraps=datetime)
+    def test_budget_uses_current_month_and_survives_restart(self, clock):
+        clock.now.return_value = datetime(2027, 1, 1, 13, tzinfo=BAKU)
+        self.db.add(self.owner, 1, 1250, "market", "", "2027-01-01")
+        self.db.add(self.owner, 2, 9999, "market", "", "2026-12-31")
+        handle_message(self.message("/budget 200"), self.owner, self.db, self.telegram)
+        self.assertIn("Limit: 200,00 ₼", self.telegram.send.call_args.args[1])
+        self.assertIn("Qalan: 187,50 ₼", self.telegram.send.call_args.args[1])
+
+        restarted = Storage(self.path)
+        handle_message(self.message("💰 Büdcə"), self.owner, restarted, self.telegram)
+        self.assertIn("Xərclənib: 12,50 ₼", self.telegram.send.call_args.args[1])
+        handle_message(self.message("/budget 10"), self.owner, restarted, self.telegram)
+        self.assertIn("Limitdən artıq: 2,50 ₼", self.telegram.send.call_args.args[1])
+        handle_message(self.message("/budget -1"), self.owner, restarted, self.telegram)
+        self.assertEqual(restarted.budget(self.owner, "2027-01"), 1000)
+        self.assertIsNone(restarted.budget(self.owner, "2026-12"))
 
     def test_schedule_waits_until_nine_and_retries_before_marking(self):
         self.db.add(self.owner, 1, 200, "market", "", "2026-12-31")

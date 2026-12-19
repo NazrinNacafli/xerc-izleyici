@@ -1,4 +1,4 @@
-"""Xərcləri və göndərilmiş hesabat aylarını SQLite-da saxlayır."""
+"""Xərcləri, büdcələri və göndərilmiş hesabat aylarını SQLite-da saxlayır."""
 
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -27,6 +27,12 @@ class Storage:
                 CREATE TABLE IF NOT EXISTS sent_reports (
                     chat_id INTEGER NOT NULL,
                     month TEXT NOT NULL,
+                    PRIMARY KEY (chat_id, month)
+                );
+                CREATE TABLE IF NOT EXISTS monthly_budgets (
+                    chat_id INTEGER NOT NULL,
+                    month TEXT NOT NULL,
+                    amount INTEGER NOT NULL CHECK (amount > 0),
                     PRIMARY KEY (chat_id, month)
                 );
             """)
@@ -72,6 +78,29 @@ class Storage:
                 FROM expenses WHERE chat_id = ? AND day = ? AND deleted = 0
                 ORDER BY id DESC LIMIT 10
             """, (chat_id, day)).fetchall()
+
+    def recent(self, chat_id):
+        with self.connect() as db:
+            return db.execute("""
+                SELECT day, id, amount, category, note
+                FROM expenses WHERE chat_id = ? AND deleted = 0
+                ORDER BY day DESC, id DESC LIMIT 10
+            """, (chat_id,)).fetchall()
+
+    def set_budget(self, chat_id, month, amount):
+        with self.connect() as db:
+            db.execute("""
+                INSERT INTO monthly_budgets (chat_id, month, amount)
+                VALUES (?, ?, ?)
+                ON CONFLICT (chat_id, month) DO UPDATE SET amount = excluded.amount
+            """, (chat_id, month, amount))
+
+    def budget(self, chat_id, month):
+        with self.connect() as db:
+            row = db.execute("""
+                SELECT amount FROM monthly_budgets WHERE chat_id = ? AND month = ?
+            """, (chat_id, month)).fetchone()
+        return row[0] if row else None
 
     def pending_months(self, chat_id, before):
         with self.connect() as db:

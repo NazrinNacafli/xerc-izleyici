@@ -60,6 +60,9 @@ GitHub reposunu yaratdım, layihəni repoya göndərdim və Ubuntu VM-də Docker
 | `/today` və ya **Bu gün** | Bugünkü cəmi və ən yeni 10 qeydi göstərir |
 | `/report` və ya **Bu ay** | Cari ayın kateqoriyalar üzrə cəmini göstərir |
 | `/report 2026-12` | Göstərilən ayı hesablayır |
+| `/recent` və ya **Son xərclər** | Son 10 xərci tarix və qeyd nömrəsi ilə göstərir |
+| `/budget 200` | Cari ay üçün 200 ₼ xərc limiti təyin edir və ya əvvəlki limiti yeniləyir |
+| `/budget` və ya **Büdcə** | Cari ayın limitini, xərclənən və qalan məbləği göstərir |
 | `/delete 1` | 1 nömrəli xərci siyahıdan və hesablamalardan çıxarır |
 | `/help` və ya **Kömək** | Nümunə əmrləri göstərir |
 

@@ -28,10 +28,19 @@ CATEGORY_KEYS = {label.lower(): key for key, label in CATEGORIES.items()}
 # Azərbaycan dilində böyük İ hərfinin kiçik forması "i"-dir.
 CATEGORY_KEYS.update({key: key for key in CATEGORIES})
 MENU = {
-    "keyboard": [["📅 Bu gün", "📊 Bu ay"], ["❔ Kömək"]],
+    "keyboard": [
+        ["📅 Bu gün", "📊 Bu ay"],
+        ["🧾 Son xərclər", "💰 Büdcə", "❔ Kömək"],
+    ],
     "resize_keyboard": True,
 }
-BUTTONS = {"📅 Bu gün": "/today", "📊 Bu ay": "/report", "❔ Kömək": "/help"}
+BUTTONS = {
+    "📅 Bu gün": "/today",
+    "📊 Bu ay": "/report",
+    "🧾 Son xərclər": "/recent",
+    "💰 Büdcə": "/budget",
+    "❔ Kömək": "/help",
+}
 HELP = (
     "Xərci belə yaz: /xerc 12,50 market süd və çörək\n"
     "Qeyd hissəsini istəyə görə yaza bilərsən.\n"
@@ -39,6 +48,9 @@ HELP = (
     "/today — bugünkü cəm və son 10 qeyd\n"
     "/report — bu ay üzrə hesabat\n"
     "/report 2026-12 — seçilən ay üzrə hesabat (YYYY-MM)\n"
+    "/recent — tarixləri və nömrələri ilə son 10 xərc\n"
+    "/budget 200 — bu ay üçün 200 ₼ limit qoy\n"
+    "/budget — aylıq limiti və xərclənən məbləği göstər\n"
     "/delete 3 — 3 nömrəli xərci sil\n\n"
     "Qeyd olan ayın hesabatı növbəti ayın 1-i saat 09:00-dan "
     "etibarən Bakı vaxtı ilə göndərilir."
@@ -50,16 +62,21 @@ def money(amount):
     return f"{manat},{qepik:02d} ₼"
 
 
-def parse_expense(arguments):
-    parts = arguments.split(maxsplit=2)
-    if len(parts) < 2:
-        raise ValueError("Nümunə: /xerc 12,50 market süd və çörək")
-    raw_amount, raw_category = parts[:2]
+def parse_amount(raw_amount):
     if not re.fullmatch(r"[0-9]{1,6}([.,][0-9]{1,2})?", raw_amount):
         raise ValueError("Məbləği 12,50 və ya 12.50 formatında yaz.")
     amount = int(Decimal(raw_amount.replace(",", ".")) * 100)
     if amount <= 0:
         raise ValueError("Məbləğ sıfırdan böyük olmalıdır.")
+    return amount
+
+
+def parse_expense(arguments):
+    parts = arguments.split(maxsplit=2)
+    if len(parts) < 2:
+        raise ValueError("Nümunə: /xerc 12,50 market süd və çörək")
+    raw_amount, raw_category = parts[:2]
+    amount = parse_amount(raw_amount)
     normalized = raw_category.replace("İ", "i")
     category = CATEGORY_KEYS.get(normalized.lower()) or CATEGORY_KEYS.get(
         normalized.replace("I", "ı").lower()
@@ -95,6 +112,11 @@ def monthly_report(db, chat_id, month):
     return "\n".join(lines)
 
 
+def expense_line(expense_id, amount, category, note):
+    detail = f" · {note}" if note else ""
+    return f"#{expense_id} · {CATEGORIES[category]} · {money(amount)}{detail}"
+
+
 def daily_report(db, owner, day):
     rows = db.today(owner, day)
     if not rows:
@@ -102,9 +124,34 @@ def daily_report(db, owner, day):
     totals = db.totals(owner, day, (date.fromisoformat(day) + timedelta(days=1)).isoformat())
     lines = [f"📅 {day} — cəmi {money(sum(amount for _, amount, _ in totals))}",
              "Son qeydlər:"]
-    for expense_id, amount, category, note in rows:
-        detail = f" · {note}" if note else ""
-        lines.append(f"#{expense_id} · {CATEGORIES[category]} · {money(amount)}{detail}")
+    lines.extend(expense_line(*row) for row in rows)
+    return "\n".join(lines)
+
+
+def recent_report(db, owner):
+    rows = db.recent(owner)
+    if not rows:
+        return "🧾 Hələ xərc qeydi yoxdur."
+    lines = ["🧾 Son xərclər"]
+    for day, *expense in rows:
+        lines.append(f"{day} · {expense_line(*expense)}")
+    return "\n".join(lines)
+
+
+def budget_report(db, owner, month, argument):
+    if argument:
+        db.set_budget(owner, month, parse_amount(argument))
+    limit = db.budget(owner, month)
+    if limit is None:
+        return f"💰 {month} üçün limit təyin edilməyib. Nümunə: /budget 200"
+
+    start, end = month_start(month)
+    spent = sum(amount for _, amount, _ in db.totals(owner, start, end))
+    difference = limit - spent
+    remainder = (f"Qalan: {money(difference)}" if difference >= 0
+                 else f"Limitdən artıq: {money(-difference)}")
+    lines = [f"💰 {month} üçün büdcə", f"Limit: {money(limit)}",
+             f"Xərclənib: {money(spent)}", remainder]
     return "\n".join(lines)
 
 
@@ -135,6 +182,10 @@ def handle_message(message, owner, db, telegram):
             reply = daily_report(db, owner, now.date().isoformat())
         elif command == "/report":
             reply = monthly_report(db, owner, argument or now.strftime("%Y-%m"))
+        elif command == "/recent":
+            reply = recent_report(db, owner)
+        elif command == "/budget":
+            reply = budget_report(db, owner, now.strftime("%Y-%m"), argument)
         elif command == "/delete":
             if not re.fullmatch(r"[1-9][0-9]{0,17}", argument):
                 raise ValueError("Nümunə: /delete 3")
