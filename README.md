@@ -3,11 +3,11 @@
 Gün ərzində xərci Telegram-da yazıram. Bot xərcləri kateqoriyalar üzrə toplayır və növbəti ayın ilk günü saat 09:00-dan etibarən (Bakı vaxtı) şəxsi söhbətimə hesabat göndərir. Ay tamamlanmadan da cari cəmi istəmək olur. Avtomatik hesabat ən azı bir aktiv xərci olan aylar üçün göndərilir.
 
 **Fərdi iş**  
-**Tələbə** — [Ad Soyad]  
-**Bot** — [BotFather-dan aldığın @username]  
-**Repo** — [GitHub layihəsinin linki]
+**Tələbə** — Aysel Eyvazova, Nəzrin Nəcəfli  
+**Bot** — @MenimXercBot
+**Repo** — https://github.com/NazrinNacafli/xerc-izleyici
 
-Təhvil verməzdən qabaq bu üç sahəni öz məlumatlarınla doldur. Fərdi iş bölməsində özün qurduğun, yoxladığın və izah edə bildiyin hissələri göstər. Kodun ilkin hazırlanmasında AI dəstəyindən istifadə olunub.
+GitHub reposunu yaratdım, layihəni repoya göndərdim və Ubuntu VM-də Docker ilə işə saldım. Telegram-da xərc əlavə etməyi və aylıq hesabatı yoxladım. VM-i restart etdikdən sonra bot avtomatik işə düşdü və əvvəlki xərc hesabatda qaldı.
 
 ## Hansı fayl nə edir?
 
